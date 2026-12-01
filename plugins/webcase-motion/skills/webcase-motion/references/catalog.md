@@ -230,6 +230,33 @@ Carduri mari care se lipesc pe rând de partea de sus a ecranului și se stivuie
 - Pe ecrane joase (înălțime ≤ 480px, de exemplu telefon în landscape) cardurile rămân statice, fără micșorare.
 - Fiecare card are nevoie de o înălțime clară (de exemplu `min(70vh, 560px)`) și de fundal opac.
 
+### `deck-slider`
+
+Recenzii sau testimoniale (3–6) într-un teanc. Cardul din față e întreg, iar dedesubt se văd marginile celorlalte: fiecare e cu 1,4em mai jos și cu 5% mai mic decât cel de deasupra. La săgeata în jos (sau tragere în sus cu mouse-ul), cardul din față pleacă în sus, rotit −6°, și trece la capătul teancului; celelalte urcă un loc. La săgeata în sus, ultimul card urcă din spate, trece în față sus, apoi aterizează. Merge în buclă. Fără fade: doar `transform` și `z-index`.
+
+```html
+<div data-motion="deck-slider">
+  <ul data-deck aria-label="Recenzii">
+    <li data-deck-card> … recenzia … </li>
+    <li data-deck-card> … </li>
+    <li data-deck-card> … </li>
+  </ul>
+  <div data-deck-nav hidden>                       <!-- oriunde în element; apare doar cu JS -->
+    <p aria-hidden="true"><span data-deck-current>01</span> / <span data-deck-total>03</span></p>
+    <button type="button" data-deck-prev aria-label="Recenzia anterioară">↑</button>
+    <button type="button" data-deck-next aria-label="Recenzia următoare">↓</button>
+  </div>
+  <p class="sr-only" aria-live="polite" data-deck-live></p>
+</div>
+```
+
+- **Opțiuni:** `data-wm-offset="1.4"` (em, cât coboară fiecare card din spate), `data-wm-shrink="0.05"`, `data-wm-drag="50"` (pragul de tragere, px), `data-wm-loop="true"` (cu `false`, săgețile se dezactivează la capete), `data-wm-contain="section"` (ridicarea rămâne în secțiune; `none` = fără limită; sau orice selector, de exemplu `.reviews`), `data-wm-label="Recenzia"` (anunțul „Recenzia 2 din 3”).
+- **Desktop:** tragere pe verticală cu mouse-ul. **Telefon / touch:** pagina se derulează normal și peste teanc; cardurile se schimbă cu săgețile sau cu glisare stânga / dreapta.
+- Un clic nou termină animația curentă pe loc, deci clicurile rapide nu se pierd. Doar cardul din față e accesibil; celelalte au `inert`.
+- Contorul (`data-deck-current`, `data-deck-total`) se completează din JS.
+- **Fără JS și la mișcare redusă:** cardurile stau unul sub altul, navigația rămâne ascunsă.
+- Dacă secțiunea are margine oblică de sus, dă-i înălțimea în `--wm-slant` (vw, înaltă în stânga, coborând spre dreapta), ca ridicarea să rămână sub ea.
+
 ---
 
 ## Imagini
@@ -310,6 +337,38 @@ O singură poză, văzută prin două ferestre decalate. La scroll, ferestrele s
 - **Opțiuni:** `data-wm-zoom="1.84"`, `data-wm-length="2"` (ecrane de scroll).
 - Doar desktop. Pe telefon rămâne o poză simplă.
 - În jurul ferestrelor se vede fundalul secțiunii.
+
+### `story-sticky`
+
+Studiu de caz sau poveste în 3–5 pași (de exemplu „Înainte / Ce am făcut / După”). Pe desktop, textele pașilor se derulează în stânga, iar poza stă fixă în dreapta. Pasul care ajunge la mijlocul ecranului devine activ, iar poza lui intră peste cea de dinainte pe diagonală, din dreapta, ca `slide-reveal` (1,2s, `SOFT_INOUT`). La scroll înapoi, poza iese pe unde a intrat. Pașii neactivi se estompează (stare de focus, nu apariție). Ultimul pas ține mai mult: textul lui stă fix lângă poză, apoi pleacă în același moment cu ea. Efect „wow”: intră în limita de 1–2 pe pagină.
+
+```html
+<div data-motion="story-sticky" data-wm-hold="0.9">
+  <div data-story-steps>
+    <article data-story-step>
+      <figure data-story-media data-motion="slide-reveal"><img src="a.jpg" alt="…" loading="lazy"></figure>
+      <div data-story-copy> <p>01</p> <h3>Înainte</h3> <p>…</p> </div>
+    </article>
+    <article data-story-step> … </article>
+    <article data-story-step> … </article>            <!-- ultimul: ține mai mult -->
+  </div>
+  <div data-story-stage>                               <!-- coloana fixă, doar desktop -->
+    <div data-story-frame>
+      <figure data-story-layer><img src="a.jpg" alt="…"><figcaption>Camera înainte</figcaption></figure>
+      <figure data-story-layer><img src="b.jpg" alt="…"><figcaption>Randarea bucătăriei</figcaption></figure>
+      <figure data-story-layer><img src="c.jpg" alt="…"><figcaption>Bucătăria azi</figcaption></figure>
+    </div>
+  </div>
+</div>
+```
+
+- **Opțiuni:** `data-wm-hold="0.9"` (cât stă fix ultimul pas, în ecrane; 0 = fără pauză), `data-wm-step-height="90"` (înălțimea minimă a unui pas, în `svh`), `data-wm-dim="0.28"` (opacitatea pașilor neactivi; 1 = fără estompare).
+- Câte un `[data-story-layer]` pentru fiecare `[data-story-step]`, în aceeași ordine. Eticheta (`figcaption`) descrie poza, nu repetă titlul pasului.
+- **Mobil, tabletă, fără JS și la mișcare redusă:** fiecare pas are poza lui (`data-story-media`) deasupra textului, cu `slide-reveal`; coloana fixă e ascunsă.
+- Pune `loading="lazy"` pe pozele din pași: pe desktop sunt ascunse și nu se mai descarcă de două ori.
+- Layout-ul de desktop atârnă de clasa `.is-story-on` (pusă din JS): grilă de 12 coloane, pașii pe 5, poza pe 6. Eveniment: `wm:story-step` cu `detail.index`.
+- Niciun părinte cu `overflow: hidden` sau `auto`: strică sticky. Folosește `overflow: clip`.
+- Culori pentru eticheta pozei: `--wm-story-cap-bg`, `--wm-story-cap-ink`.
 
 ### `frame-close`
 

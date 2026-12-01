@@ -488,6 +488,104 @@ html.wm-anim [data-stack-card] {
   .wm-btn-fill:focus-visible::after { opacity: 0.12; }
 }
 
+/* ─── story-sticky ───
+   Implicit (mobil, fără JS, mișcare redusă): pașii unul sub altul, poza deasupra
+   textului. Layout-ul de desktop atârnă de clasa .is-story-on, pusă din JS. */
+[data-motion="story-sticky"] [data-story-stage] { display: none; }
+
+.is-story-on {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  column-gap: 1.5em;
+}
+.is-story-on [data-story-steps] { grid-column: 1 / span 5; grid-row: 1; }
+.is-story-on [data-story-step] {
+  display: flex;
+  align-items: center;
+  min-height: var(--wm-story-step, 90svh);
+  padding-block: 4em;
+}
+.is-story-on [data-story-step] [data-story-media] { display: none; }
+.is-story-on [data-story-copy] { transition: opacity 500ms var(--wm-ease-out); }
+.is-story-on [data-story-step]:not(.is-active) [data-story-copy] { opacity: var(--wm-story-dim, 0.28); }
+
+/* Ultimul pas ține mai mult: bloc înalt (nu padding: sticky nu intră în padding),
+   iar textul e sticky cât un ecran, ca să plece în același moment cu poza. */
+.is-story-on [data-story-step]:last-child {
+  align-items: flex-start;
+  min-height: calc((1 + var(--wm-story-hold, 0.9)) * 100svh);
+  padding-block: 0;
+}
+.is-story-on [data-story-step]:last-child [data-story-copy] {
+  position: sticky;
+  top: 0;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.is-story-on [data-story-stage] {
+  grid-column: 7 / span 6;
+  grid-row: 1;
+  align-self: start;
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  display: flex;
+  align-items: center;
+  padding-block: 2.5em;
+  box-sizing: border-box;
+}
+.is-story-on [data-story-frame] { position: relative; width: 100%; height: 100%; max-height: 46em; overflow: hidden; }
+.is-story-on [data-story-layer] {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  overflow: hidden;
+  clip-path: polygon(100% 0%, 100% 0%, 101% 100%, 125% 100%); /* SLIDE_FROM */
+  transition: clip-path 1.2s cubic-bezier(0.75, 0, 0.25, 1); /* SOFT_INOUT */
+}
+.is-story-on [data-story-layer] > :is(img, picture, svg) {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: translateX(25%) scale(1.5);
+  transition: transform 1.2s cubic-bezier(0.75, 0, 0.25, 1);
+}
+.is-story-on [data-story-layer] > picture img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.is-story-on [data-story-layer].is-shown { clip-path: polygon(0% 0%, 100% 0%, 100% 100%, 0% 100%); } /* SLIDE_TO */
+.is-story-on [data-story-layer].is-shown > :is(img, picture, svg) { transform: none; }
+.is-story-on [data-story-layer] figcaption {
+  position: absolute;
+  left: 1.25em;
+  bottom: 1.25em;
+  padding: 0.5em 0.875em;
+  background: var(--wm-story-cap-bg, #fff);
+  color: var(--wm-story-cap-ink, #111);
+  font-size: 0.875em;
+  font-weight: 500;
+}
+
+/* ─── deck-slider ───
+   Fără JS / mișcare redusă: cardurile unul sub altul, navigația ascunsă.
+   Cu JS (.is-on): toate în aceeași celulă de grid, deci teancul are înălțimea
+   celui mai înalt card, fără position: absolute. */
+[data-deck] { display: grid; gap: 1em; }
+[data-deck].is-on {
+  gap: 0;
+  padding-bottom: 3em; /* loc pentru marginile cardurilor din spate */
+  touch-action: pan-y; /* verticala rămâne a paginii; pe touch, cardurile se schimbă stânga / dreapta */
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+}
+[data-deck].is-on:active { cursor: grabbing; }
+[data-deck].is-on [data-deck-card] { grid-area: 1 / 1; transform-origin: 50% 100%; }
+[data-deck-card] img { -webkit-user-drag: none; }
+[data-deck-nav][hidden] { display: none; }
+
 /* ─── Mișcare redusă: totul static ─── */
 @media (prefers-reduced-motion: reduce) {
   .wm-marquee-css__track { animation: none; flex-wrap: wrap; width: auto; }

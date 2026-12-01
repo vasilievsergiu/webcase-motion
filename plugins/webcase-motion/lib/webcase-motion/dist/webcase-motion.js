@@ -657,7 +657,150 @@ function stackCards(box) {
     });
   });
 }
+function deckSlider(el) {
+  const deck = $("[data-deck]", el);
+  if (!deck || deck.classList.contains("is-on")) return;
+  const cards = $$("[data-deck-card]", deck);
+  const n = cards.length;
+  if (n < 2) return;
+  const offset = opt(el, "offset", 1.4);
+  const shrink = opt(el, "shrink", 0.05);
+  const drag = opt(el, "drag", 50);
+  const loop = opt(el, "loop", "true") !== "false";
+  const contain = opt(el, "contain", "section");
+  const label = opt(el, "label", "Recenzia");
+  const nav = $("[data-deck-nav]", el);
+  const prevBtn = $("[data-deck-prev]", el);
+  const nextBtn = $("[data-deck-next]", el);
+  const current = $("[data-deck-current]", el);
+  const total = $("[data-deck-total]", el);
+  const live = $("[data-deck-live]", el);
+  const pad = (k) => String(k).padStart(2, "0");
+  deck.classList.add("is-on");
+  if (nav) nav.hidden = false;
+  if (total) total.textContent = pad(n);
+  let order = cards.map((_, i) => i);
+  let index = 0;
+  let tl = null;
+  const em = () => parseFloat(getComputedStyle(deck).fontSize) || 16;
+  const slot = (i) => ({ x: 0, y: i * em() * offset, scale: 1 - i * shrink, rotation: 0 });
+  const place = () => order.forEach((c, i) => gsap.set(cards[c], { ...slot(i), zIndex: n - i, transformOrigin: "50% 100%" }));
+  place();
+  const sync = (announce) => {
+    cards.forEach((c) => {
+      const front = c === cards[order[0]];
+      c.toggleAttribute("inert", !front);
+      if (front) c.removeAttribute("aria-hidden");
+      else c.setAttribute("aria-hidden", "true");
+    });
+    if (current) current.textContent = pad(index + 1);
+    if (live && announce) live.textContent = `${label} ${index + 1} din ${n}`;
+    if (!loop) {
+      if (prevBtn) prevBtn.disabled = index === 0;
+      if (nextBtn) nextBtn.disabled = index === n - 1;
+    }
+  };
+  sync(false);
+  const lift = (card) => {
+    const want = card.offsetHeight * 0.75;
+    if (contain === "none") return want;
+    let sec = null;
+    try {
+      sec = el.closest(contain);
+    } catch {
+      sec = el.closest("section");
+    }
+    if (!sec) return want;
+    const s = sec.getBoundingClientRect();
+    const c = deck.getBoundingClientRect();
+    const cs = getComputedStyle(sec);
+    const slant = parseFloat(cs.getPropertyValue("--wm-slant")) || parseFloat(cs.getPropertyValue("--slant")) || 0;
+    const edge = slant / 100 * window.innerWidth * (1 - (c.left - s.left) / s.width);
+    const tilt = card.offsetWidth / 2 * Math.sin(6 * Math.PI / 180);
+    return Math.max(0, Math.min(want, c.top - s.top - edge - tilt - 24));
+  };
+  const finish = () => {
+    if (tl && tl.isActive()) tl.progress(1);
+  };
+  const next = () => {
+    if (!loop && index === n - 1) return;
+    finish();
+    const top = cards[order[0]];
+    order = [...order.slice(1), order[0]];
+    index = (index + 1) % n;
+    sync(true);
+    const t = gsap.timeline();
+    tl = t;
+    t.set(top, { zIndex: n + 1 });
+    t.to(top, { y: () => -lift(top), rotation: -6, duration: 0.4, ease: "power2.in" });
+    t.set(top, { zIndex: 1 });
+    t.to(top, { ...slot(n - 1), duration: 0.55, ease: EASE });
+    order.slice(0, -1).forEach((c, i) => {
+      t.set(cards[c], { zIndex: n - i }, 0.25);
+      t.to(cards[c], { ...slot(i), duration: 0.55, ease: EASE }, 0.25);
+    });
+  };
+  const prev = () => {
+    if (!loop && index === 0) return;
+    finish();
+    const last = cards[order[n - 1]];
+    order = [order[n - 1], ...order.slice(0, -1)];
+    index = (index - 1 + n) % n;
+    sync(true);
+    const t = gsap.timeline();
+    tl = t;
+    t.to(last, { y: () => -lift(last), rotation: 6, scale: 1, duration: 0.35, ease: "power2.out" });
+    t.set(last, { zIndex: n + 1 });
+    t.to(last, { ...slot(0), duration: 0.55, ease: EASE });
+    t.set(last, { zIndex: n });
+    order.slice(1).forEach((c, i) => {
+      t.set(cards[c], { zIndex: n - 1 - i }, 0.2);
+      t.to(cards[c], { ...slot(i + 1), duration: 0.55, ease: EASE }, 0.2);
+    });
+  };
+  prevBtn?.addEventListener("click", prev);
+  nextBtn?.addEventListener("click", next);
+  let start = { x: 0, y: 0 };
+  let d = 0;
+  let axis = null;
+  let moved = false;
+  deck.addEventListener("pointerdown", (e) => {
+    if (tl?.isActive() || e.pointerType === "mouse" && e.button !== 0) return;
+    axis = e.pointerType === "mouse" ? "y" : "x";
+    start = { x: e.clientX, y: e.clientY };
+    d = 0;
+    moved = false;
+    try {
+      deck.setPointerCapture(e.pointerId);
+    } catch {
+    }
+  });
+  deck.addEventListener("pointermove", (e) => {
+    if (!axis) return;
+    d = axis === "y" ? e.clientY - start.y : e.clientX - start.x;
+    if (Math.abs(d) > 4) moved = true;
+    gsap.set(cards[order[0]], { [axis]: d * 0.6, rotation: d * 0.02 });
+  });
+  const release = () => {
+    if (!axis) return;
+    axis = null;
+    if (d < -drag) next();
+    else if (d > drag) prev();
+    else gsap.to(cards[order[0]], { ...slot(0), duration: 0.4, ease: EASE });
+  };
+  deck.addEventListener("pointerup", release);
+  deck.addEventListener("pointercancel", () => {
+    d = 0;
+    release();
+  });
+  deck.addEventListener("click", (e) => moved && (e.preventDefault(), e.stopPropagation(), moved = false), true);
+  window.addEventListener("resize", () => {
+    finish();
+    place();
+  });
+}
 function initCards(scope = document) {
+  $$("[data-motion='deck-slider']", scope).forEach(deckSlider);
   $$("[data-motion='fan']", scope).forEach(fan);
   $$("[data-motion='fan-hover']", scope).forEach((el) => mq(POINTER) && fanHover(el));
   $$("[data-motion='fan-emerge']", scope).forEach(fanEmerge);
@@ -724,6 +867,10 @@ function crossReveal(box) {
 var SLIDE_FROM = "polygon(100% 0%, 100% 0%, 101% 100%, 125% 100%)";
 var SLIDE_TO = "polygon(0% 0%, 100% 0%, 100% 100%, 0% 100%)";
 function slideReveal(box) {
+  if (box.closest("[data-motion='story-sticky']") && mq(DESKTOP)) {
+    gsap.set(box, { clipPath: "none" });
+    return;
+  }
   const media = box.firstElementChild;
   gsap.set(box, { clipPath: SLIDE_FROM });
   if (media) gsap.set(media, { scale: 1.5, xPercent: 25 });
@@ -896,7 +1043,38 @@ function frameClose(sec) {
   tl.fromTo(sec, { clipPath: "inset(0% 0% 0% 0%)" }, { clipPath: `inset(${inset})`, ease: "none" }, 0);
   if (grow) tl.fromTo(grow, { scale: 0.75 }, { scale: 1, transformOrigin: "center top", ease: "none" }, 0);
 }
+function storySticky(sec) {
+  if (!mq(DESKTOP) || sec.classList.contains("is-story-on")) return;
+  const steps = $$("[data-story-step]", sec);
+  const layers = $$("[data-story-layer]", sec);
+  if (!steps.length || layers.length !== steps.length) {
+    console.warn("[webcase-motion] story-sticky: trebuie c\xE2te un [data-story-layer] pentru fiecare [data-story-step].");
+    return;
+  }
+  sec.style.setProperty("--wm-story-hold", String(Math.max(0, opt(sec, "hold", 0.9))));
+  sec.style.setProperty("--wm-story-step", `${opt(sec, "step-height", 90)}svh`);
+  sec.style.setProperty("--wm-story-dim", String(opt(sec, "dim", 0.28)));
+  sec.classList.add("is-story-on");
+  let current = -1;
+  const show = (i) => {
+    if (i < 0 || i === current) return;
+    current = i;
+    steps.forEach((s, k) => s.classList.toggle("is-active", k === i));
+    layers.forEach((l, k) => {
+      l.classList.toggle("is-shown", k <= i);
+      l.setAttribute("aria-hidden", String(k !== i));
+    });
+    sec.dispatchEvent(new CustomEvent("wm:story-step", { detail: { index: i } }));
+  };
+  show(0);
+  const io = new IntersectionObserver(
+    (entries) => entries.forEach((e) => e.isIntersecting && show(steps.indexOf(e.target))),
+    { rootMargin: "-50% 0px -50% 0px" }
+  );
+  steps.forEach((s) => io.observe(s));
+}
 function initSections(scope = document) {
+  $$("[data-motion='story-sticky']", scope).forEach(storySticky);
   $$("[data-motion='dive-in']", scope).forEach(diveIn);
   $$("[data-motion='window-merge']", scope).forEach(windowMerge);
   $$("[data-motion='frame-close']", scope).forEach(frameClose);
@@ -1246,6 +1424,28 @@ function intro(scope = document) {
 
 // src/index.ts
 var wait = (ms) => new Promise((r) => setTimeout(r, ms));
+function watchHeight() {
+  if (!("ResizeObserver" in window)) return;
+  const height = () => document.documentElement.scrollHeight;
+  let last = height();
+  let busy = false;
+  let timer = 0;
+  ScrollTrigger.addEventListener("refreshInit", () => {
+    busy = true;
+  });
+  ScrollTrigger.addEventListener("refresh", () => {
+    busy = false;
+    last = height();
+  });
+  new ResizeObserver(() => {
+    if (busy || Math.abs(height() - last) <= 2) return;
+    clearTimeout(timer);
+    timer = window.setTimeout(() => {
+      last = height();
+      ScrollTrigger.refresh();
+    }, 150);
+  }).observe(document.body);
+}
 async function initMotion(opts = {}) {
   if (!root.classList.contains("wm-anim")) return;
   root.classList.add("wm-ready");
@@ -1259,7 +1459,9 @@ async function initMotion(opts = {}) {
     initCards();
     initMedia();
     initSections();
-    window.addEventListener("load", () => ScrollTrigger.refresh());
+    if (document.readyState === "complete") ScrollTrigger.refresh();
+    else window.addEventListener("load", () => ScrollTrigger.refresh(), { once: true });
+    if (opts.autoRefresh !== false) watchHeight();
   } catch (err) {
     console.error(err);
     root.classList.remove("wm-anim", "wm-loading");
@@ -1286,6 +1488,7 @@ export {
   charsFlip,
   countdown,
   crossReveal,
+  deckSlider,
   diveIn,
   dotsCursor,
   fan,
@@ -1318,6 +1521,7 @@ export {
   splitLines,
   splitSides,
   stackCards,
+  storySticky,
   textSwap,
   titlePass,
   topbarGlass,

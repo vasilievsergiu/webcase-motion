@@ -86,6 +86,12 @@ const SLIDE_FROM = "polygon(100% 0%, 100% 0%, 101% 100%, 125% 100%)";
 const SLIDE_TO = "polygon(0% 0%, 100% 0%, 100% 100%, 0% 100%)";
 
 export function slideReveal(box: HTMLElement) {
+  /* În story-sticky pe desktop, pozele din pași sunt ascunse (le ține locul coloana
+     fixă): fără animație, dar vizibile, în caz că story-sticky nu pornește. */
+  if (box.closest("[data-motion='story-sticky']") && mq(DESKTOP)) {
+    gsap.set(box, { clipPath: "none" });
+    return;
+  }
   const media = box.firstElementChild as HTMLElement | null;
   gsap.set(box, { clipPath: SLIDE_FROM });
   if (media) gsap.set(media, { scale: 1.5, xPercent: 25 });

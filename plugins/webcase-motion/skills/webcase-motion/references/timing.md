@@ -27,6 +27,8 @@ Valorile de mai jos sunt cele aprobate după testare pe desktop și iPhone. Nu l
 - Hover: 300ms CSS (ridicare/înclinare) · 550ms GSAP (fan).
 - Accordion 0,4s · topbar 450ms · cifre countdown 380ms.
 - Ritmul „soft” (doar animațiile noi, după ERA): 1,2s; `chars-flip` cu 0,05s între litere; `slide-reveal` 1,2s.
+- `story-sticky`: poza intră 1,2s `SOFT_INOUT` (tranziție CSS pe `clip-path` și `transform`), pașii neactivi se estompează în 500ms (`--wm-ease-out`).
+- `deck-slider`: cardul care pleacă urcă 0,4s `power2.in` (la anterioara: 0,35s `power2.out`), apoi se așază 0,55s `power3.out`; celelalte pornesc la 0,25s (următoarea) / 0,2s (anterioara), 0,55s `power3.out`; revenirea după o tragere scurtă 0,4s.
 - `text-swap`: ieșire 0,42s (18ms între litere) → intrare 0,7s (28ms între litere) · schimbare la 4,8s · blur 14px, ±0,12em pe verticală.
 - Loader: numărătoare 0,65s → conținutul iese la 0,7s (0,35s) → foaia urcă la 0,8s (0,8s) → intrarea paginii pornește la **1,3s** (după ce foaia a trecut de titlu, altfel titlul se animă sub loader).
 
@@ -53,6 +55,7 @@ Valorile de mai jos sunt cele aprobate după testare pe desktop și iPhone. Nu l
 | `dive-in` | `top top` | `bottom bottom` (secțiune de 4 ecrane, conținut sticky) | true |
 | `window-merge` | `top top` | `bottom bottom` (3 ecrane: 50% aliniere, 10% unire, 40% zoom) | true |
 | `frame-close` | `bottom bottom` | `bottom top` | 0.5 |
+| `story-sticky` | pasul activ = cel care trece prin mijlocul ecranului (IntersectionObserver, bandă la 50%) | — | nu (tranziții CSS) |
 | `fan-emerge` deschidere | `top 45%` | `bottom top` | 0.6 |
 
 Reguli: titlurile nu pornesc prea devreme (sub ~80% din ecran) și nici prea repede; scrub-ul legat de scroll trebuie să aibă drum lung, ca mișcarea să se vadă.
@@ -71,5 +74,7 @@ Reguli: titlurile nu pornesc prea devreme (sub ~80% din ecran) și nici prea rep
 - `parallax`: img ±15% (scale 1,3), block ±10%.
 - `dive-in`: textul urcă 90% din ecran, imaginea 12%; zoom 1 → 2 din 50% 75%; cercul urcă de jos până la 30% din ecran; spațiul dintre cuvinte 0 → 4em.
 - `window-merge`: ferestre 22–49% și 51–78% pe lățime, decalate (26–90% și 10–74%) → aliniate la 18–82% → unite → zoom 1,84; decorul iese în lateral cu 50%.
+- `story-sticky`: mască `SLIDE_FROM` → `SLIDE_TO`, poza din interior `translateX(25%) scale(1.5)` → `none`; pașii neactivi la opacitate 0,28; ultimul pas stă fix 0,9 ecrane.
+- `deck-slider`: fiecare card din spate +1,4em mai jos și −5% mai mic; cardul care pleacă se rotește −6° (anterioara: +6°) și urcă 75% din înălțimea lui, cât încape în secțiune (minus marginea oblică, minus lățime/2 × sin 6°, minus 24px); tragere ×0,6, 0,02°/px, prag 50px.
 - `frame-close`: inset 0 → 8% 22% (desktop), 4% 32% (mobil); secțiunea următoare 0,75 → 1.
 - Plutire: ±2px / ±1° (insigne), ±5px / ±1,5° (carduri fan pe mobil).

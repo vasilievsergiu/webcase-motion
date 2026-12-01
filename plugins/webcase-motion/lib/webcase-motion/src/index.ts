@@ -20,9 +20,41 @@ export interface MotionOptions {
   smooth?: boolean;
   /** Spațiul lăsat deasupra la linkurile #ancoră (bara fixă). Implicit: 88. */
   anchorOffset?: number;
+  /** Recalculează trigger-ele când pagina își schimbă înălțimea (poze încărcate,
+   *  secțiuni înalte, pauze sticky). Implicit: true. */
+  autoRefresh?: boolean;
 }
 
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+/**
+ * Trigger-ele se calculează la init. Dacă pagina se lungește după (poze care se
+ * încarcă, dive-in, window-merge, pauze sticky), pornesc prea târziu. Urmărim
+ * înălțimea paginii și refacem calculul (debounce 150ms). Ignorăm schimbările
+ * făcute chiar de refresh, ca să nu intrăm în buclă.
+ */
+function watchHeight() {
+  if (!("ResizeObserver" in window)) return;
+  const height = () => document.documentElement.scrollHeight;
+  let last = height();
+  let busy = false;
+  let timer = 0;
+  ScrollTrigger.addEventListener("refreshInit", () => {
+    busy = true;
+  });
+  ScrollTrigger.addEventListener("refresh", () => {
+    busy = false;
+    last = height();
+  });
+  new ResizeObserver(() => {
+    if (busy || Math.abs(height() - last) <= 2) return;
+    clearTimeout(timer);
+    timer = window.setTimeout(() => {
+      last = height();
+      ScrollTrigger.refresh();
+    }, 150);
+  }).observe(document.body);
+}
 
 /**
  * Pornește tot: citește atributele data-motion / data-intro din pagină.
@@ -44,7 +76,10 @@ export async function initMotion(opts: MotionOptions = {}) {
     initCards();
     initMedia();
     initSections();
-    window.addEventListener("load", () => ScrollTrigger.refresh());
+    /* După fonturi și loader, `load` poate să fi trecut deja: atunci refresh acum. */
+    if (document.readyState === "complete") ScrollTrigger.refresh();
+    else window.addEventListener("load", () => ScrollTrigger.refresh(), { once: true });
+    if (opts.autoRefresh !== false) watchHeight();
   } catch (err) {
     /* Orice eroare: pagina rămâne vizibilă, statică. */
     console.error(err);

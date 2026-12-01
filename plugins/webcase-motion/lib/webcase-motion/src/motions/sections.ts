@@ -185,7 +185,66 @@ export function frameClose(sec: HTMLElement) {
   if (grow) tl.fromTo(grow, { scale: 0.75 }, { scale: 1, transformOrigin: "center top", ease: "none" }, 0);
 }
 
+/* ──────────────────────────── story-sticky ────────────────────────────
+ * <div data-motion="story-sticky" data-wm-hold="0.9">
+ *   <div data-story-steps>
+ *     <article data-story-step>
+ *       <figure data-story-media data-motion="slide-reveal"> <img …> </figure>  ← poza pe mobil
+ *       <div data-story-copy> 01, titlu, text </div>
+ *     </article>
+ *     …                                                ← 3–5 pași; ultimul ține mai mult
+ *   </div>
+ *   <div data-story-stage> <div data-story-frame>     ← coloana fixă (doar desktop)
+ *     <figure data-story-layer> <img …> <figcaption>…</figcaption> </figure>  ← câte una pe pas
+ *   </div> </div>
+ * </div>
+ * Doar desktop: pașii se derulează în stânga, poza stă fixă în dreapta.
+ * Pasul care trece prin mijlocul ecranului devine activ; poza lui intră
+ * peste cea de dinainte pe diagonală (ca slide-reveal, 1,2s SOFT_INOUT, din
+ * CSS), iar la scroll înapoi iese pe unde a intrat. Pașii neactivi se
+ * estompează (stare de focus, nu apariție). Ultimul pas stă fix data-wm-hold
+ * ecrane, apoi textul și poza pleacă împreună.
+ * Pe mobil, fără JS sau la mișcare redusă: fiecare pas cu poza lui deasupra.
+ * Opțiuni: data-wm-hold="0.9" (ecrane) data-wm-step-height="90" (svh)
+ *          data-wm-dim="0.28" (opacitatea pașilor neactivi; 1 = fără)
+ * Eveniment: wm:story-step, cu detail.index, la fiecare schimbare.
+ */
+export function storySticky(sec: HTMLElement) {
+  if (!mq(DESKTOP) || sec.classList.contains("is-story-on")) return;
+  const steps = $$("[data-story-step]", sec);
+  const layers = $$("[data-story-layer]", sec);
+  if (!steps.length || layers.length !== steps.length) {
+    console.warn("[webcase-motion] story-sticky: trebuie câte un [data-story-layer] pentru fiecare [data-story-step].");
+    return;
+  }
+  sec.style.setProperty("--wm-story-hold", String(Math.max(0, opt(sec, "hold", 0.9))));
+  sec.style.setProperty("--wm-story-step", `${opt(sec, "step-height", 90)}svh`);
+  sec.style.setProperty("--wm-story-dim", String(opt(sec, "dim", 0.28)));
+  sec.classList.add("is-story-on");
+
+  let current = -1;
+  const show = (i: number) => {
+    if (i < 0 || i === current) return;
+    current = i;
+    steps.forEach((s, k) => s.classList.toggle("is-active", k === i));
+    /* Pozele se adună una peste alta; cititorul de ecran o vede doar pe cea de sus. */
+    layers.forEach((l, k) => {
+      l.classList.toggle("is-shown", k <= i);
+      l.setAttribute("aria-hidden", String(k !== i));
+    });
+    sec.dispatchEvent(new CustomEvent("wm:story-step", { detail: { index: i } }));
+  };
+  show(0);
+  /* O bandă la mijlocul ecranului: pasul care trece prin ea devine activ. */
+  const io = new IntersectionObserver(
+    (entries) => entries.forEach((e) => e.isIntersecting && show(steps.indexOf(e.target as HTMLElement))),
+    { rootMargin: "-50% 0px -50% 0px" },
+  );
+  steps.forEach((s) => io.observe(s));
+}
+
 export function initSections(scope: ParentNode = document) {
+  $$("[data-motion='story-sticky']", scope).forEach(storySticky);
   $$("[data-motion='dive-in']", scope).forEach(diveIn);
   $$("[data-motion='window-merge']", scope).forEach(windowMerge);
   $$("[data-motion='frame-close']", scope).forEach(frameClose);
